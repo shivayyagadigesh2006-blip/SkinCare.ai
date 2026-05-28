@@ -1,0 +1,22 @@
+<svg width="100" height="100" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Skincare AI perfect match icon">
+  <!-- Serum drop -->
+  <path d="M50 8C50 8 20 46 20 73C20 89.5685 33.4315 103 50 103C66.5685 103 80 89.5685 80 73C80 46 50 8 50 8Z" fill="url(#g)"/>
+
+  <!-- Inner highlight -->
+  <path d="M39 34C32.8 45.6 29 57.1 29 66.5C29 75.5 34.5 83.3 42.8 86.8" stroke="rgba(255,255,255,0.55)" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- Perfect match checkmark badge -->
+  <circle cx="67" cy="70" r="14.5" fill="#FFFFFF" opacity="0.92"/>
+  <circle cx="67" cy="70" r="14.5" stroke="rgba(17,24,39,0.10)" stroke-width="1.5"/>
+  <path d="M60.5 70.2L64.9 74.6L73.7 65.8" stroke="#0F766E" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Subtle sparkle (AI precision) -->
+  <path d="M50 30L51.8 36.2L58 38L51.8 39.8L50 46L48.2 39.8L42 38L48.2 36.2L50 30Z" fill="rgba(255,255,255,0.92)"/>
+
+  <defs>
+    <linearGradient id="g" x1="50" y1="8" x2="50" y2="103" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2C3E2A"/>
+      <stop offset="1" stop-color="#0D9488"/>
+    </linearGradient>
+  </defs>
+</svg>

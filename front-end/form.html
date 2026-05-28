@@ -3,315 +3,326 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Complete your biological skin profile for personalized AI-powered skincare recommendations.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧬</text></svg>">
-  <title>Biological Profiling - The Skin Genome</title>
+  <meta name="description" content="Complete your skin profile questionnaire for personalized skincare recommendations.">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <title>Skin Profile Questionnaire — Skincare AI</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="app">
-  <a href="index.html" class="back-btn">← Terminate Session</a>
-  <div class="progress-bar"><div class="progress-fill" id="progressBar" style="width:0%"></div></div>
-
-  <div class="form-header">
-    <h2>Biological Profiling</h2>
-    <p>Input your baseline metrics to initialize the algorithmic match process.</p>
-  </div>
-
-  <div class="form-grid">
-    <span class="section-title">About you</span>
-
-    <div class="form-group" id="group-age">
-      <label for="age">Age range</label>
-      <select id="age" onchange="onFieldChange()">
-        <option value="">Select age range</option>
-        <option>13–17</option><option>18–24</option><option>25–34</option>
-        <option>35–44</option><option>45–54</option><option>55+</option>
-      </select>
-      <div class="field-error">Please select your age range</div>
+<div class="clinic-layout">
+  <!-- Header -->
+  <header class="clinic-header">
+    <div class="header-container">
+      <a href="index.html" class="header-brand">
+        <img src="logo.svg" alt="Skincare AI Logo">
+        <span class="header-brand-text">Skincare AI</span>
+      </a>
     </div>
+  </header>
 
-    <div class="form-group" id="group-gender">
-      <label for="gender">Gender (affects hormones)</label>
-      <select id="gender" onchange="updateHormonalOptions(); onFieldChange()">
-        <option value="">Select</option>
-        <option>Female</option><option>Male</option><option>Non-binary</option><option>Prefer not to say</option>
-      </select>
-      <div class="field-error">Please select your gender</div>
-    </div>
-
-    <span class="section-title">Your skin</span>
-
-    <div class="form-group" id="group-skinType">
-      <label for="skinType">Skin type</label>
-      <select id="skinType" onchange="onFieldChange()">
-        <option value="">Select skin type</option>
-        <option>Oily</option><option>Dry</option><option>Combination</option>
-        <option>Normal</option><option>Sensitive</option>
-      </select>
-      <div class="field-error">Please select your skin type</div>
-    </div>
-
-    <div class="form-group" id="group-skinTone">
-      <label for="skinTone">Skin tone</label>
-      <select id="skinTone" onchange="onFieldChange()">
-        <option value="">Select skin tone</option>
-        <option>Very fair (Type I)</option><option>Fair (Type II)</option>
-        <option>Medium (Type III)</option><option>Olive (Type IV)</option>
-        <option>Brown (Type V)</option><option>Deep (Type VI)</option>
-      </select>
-      <div class="field-error">Please select your skin tone</div>
-    </div>
-
-    <span class="section-title">Main skin concerns (select all that apply)</span>
-    <div class="concern-pills" id="concernPills">
-      <div class="concern-pill" tabindex="0" data-value="Acne / breakouts" onclick="toggleConcern(this)" onkeydown="if(event.key==='Enter')toggleConcern(this)">
-        <div class="pill-check"></div><span>Acne / breakouts</span>
+  <!-- Main Content -->
+  <main class="clinic-main">
+    <div class="clinic-content">
+      <a href="index.html" class="back-link">← Back to Home</a>
+      
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressBar" style="width:0%"></div>
       </div>
-      <div class="concern-pill" tabindex="0" data-value="Dryness / flakiness" onclick="toggleConcern(this)" onkeydown="if(event.key==='Enter')toggleConcern(this)">
-        <div class="pill-check"></div><span>Dryness / flakiness</span>
+
+      <section class="hero" style="margin-bottom: 3rem;">
+        <h1 class="hero-title">Your Skin Profile</h1>
+        <p class="hero-subtitle">Answer a few quick questions to help us understand your skin and create your personalized skincare routine.</p>
+      </section>
+
+      <form id="profileForm">
+        
+        <!-- Section 1: Required Information -->
+        <div class="form-section">
+          <h2 class="form-section-title">
+            <span class="form-section-number">01</span>
+            Required Information
+          </h2>
+
+          <div class="alert alert-info" style="margin-bottom: 1.5rem;">
+            <strong>Required:</strong> Age range, gender, skin type, and Fitzpatrick skin tone.
+            <br>
+            <strong>Optional:</strong> Concerns and budget (helps us suggest more suitable products). Prices are shown in <strong>₹ (INR)</strong>.
+          </div>
+          
+          <div class="form-row">
+            <div class="form-group">
+              <label for="age">Age Range <span style="color:#a85858;">*</span></label>
+              <select id="age" onchange="onFieldChange()" required>
+                <option value="">Select your age range</option>
+                <option value="13-17">13–17</option>
+                <option value="18-24">18–24</option>
+                <option value="25-34">25–34</option>
+                <option value="35-44">35–44</option>
+                <option value="45-54">45–54</option>
+                <option value="55+">55+</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="gender">Gender <span style="color:#a85858;">*</span></label>
+              <select id="gender" onchange="onFieldChange()" required>
+                <option value="">Select your gender</option>
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+                <option value="Non-binary">Non-binary</option>
+                <option value="Prefer not to say">Prefer not to say</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Skin Profile -->
+        <div class="form-section">
+          <h2 class="form-section-title">
+            <span class="form-section-number">02</span>
+            Skin Profile
+          </h2>
+          
+          <div class="form-row">
+            <div class="form-group">
+              <label for="skin_type">Skin Type <span style="color:#a85858;">*</span></label>
+              <select id="skin_type" onchange="onFieldChange()" required>
+                <option value="">Select your skin type</option>
+                <option value="Dry">Dry</option>
+                <option value="Normal">Normal</option>
+                <option value="Oily">Oily</option>
+                <option value="Combination">Combination</option>
+                <option value="Sensitive">Sensitive</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="fitzpatrick">Skin Tone (Fitzpatrick Scale) <span style="color:#a85858;">*</span></label>
+              <select id="fitzpatrick" onchange="onFieldChange()" required>
+                <option value="">Select your skin tone</option>
+                <option value="I">Type I (Very Fair)</option>
+                <option value="II">Type II (Fair)</option>
+                <option value="III">Type III (Medium)</option>
+                <option value="IV">Type IV (Olive)</option>
+                <option value="V">Type V (Brown)</option>
+                <option value="VI">Type VI (Dark Brown)</option>
+              </select>
+            </div>
+          </div>
+          
+          <div class="form-group">
+            <label>Primary Skin Concerns (optional)</label>
+            <div class="checkbox-group" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+              <label class="checkbox-item">
+                <input type="checkbox" id="acne" value="Acne" onchange="onFieldChange()">
+                <span class="checkbox-label">Acne & Breakouts</span>
+              </label>
+              <label class="checkbox-item">
+                <input type="checkbox" id="dryness" value="Dryness" onchange="onFieldChange()">
+                <span class="checkbox-label">Dryness</span>
+              </label>
+              <label class="checkbox-item">
+                <input type="checkbox" id="oiliness" value="Oiliness" onchange="onFieldChange()">
+                <span class="checkbox-label">Oiliness</span>
+              </label>
+              <label class="checkbox-item">
+                <input type="checkbox" id="sensitivity" value="Sensitivity" onchange="onFieldChange()">
+                <span class="checkbox-label">Sensitivity</span>
+              </label>
+              <label class="checkbox-item">
+                <input type="checkbox" id="wrinkles" value="Wrinkles" onchange="onFieldChange()">
+                <span class="checkbox-label">Fine Lines & Wrinkles</span>
+              </label>
+              <label class="checkbox-item">
+                <input type="checkbox" id="dark_spots" value="Dark Spots" onchange="onFieldChange()">
+                <span class="checkbox-label">Dark Spots</span>
+              </label>
+              <label class="checkbox-item">
+                <input type="checkbox" id="redness" value="Redness" onchange="onFieldChange()">
+                <span class="checkbox-label">Redness & Rosacea</span>
+              </label>
+              <label class="checkbox-item">
+                <input type="checkbox" id="texture" value="Texture" onchange="onFieldChange()">
+                <span class="checkbox-label">Uneven Texture</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Optional Preferences -->
+        <div class="form-section">
+          <h2 class="form-section-title">
+            <span class="form-section-number">03</span>
+            Optional Preferences (Recommended)
+          </h2>
+          
+          <div class="form-row">
+            <div class="form-group">
+              <label for="budget">Budget Range (per product, optional)</label>
+              <select id="budget" onchange="onFieldChange()">
+                <option value="">Select your budget</option>
+                <option value="Budget">Budget (₹0–₹800)</option>
+                <option value="Mid-range">Mid-range (₹800–₹2,500)</option>
+                <option value="Premium">Premium (₹2,500–₹6,000)</option>
+                <option value="Luxury">Luxury (₹6,000+)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="ingredients">Preferred Ingredients (optional)</label>
+              <input type="text" id="ingredients" placeholder="e.g., niacinamide, vitamin C, retinol" onchange="onFieldChange()">
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: Lifestyle & Environment -->
+        <div class="form-section">
+          <h2 class="form-section-title">
+            <span class="form-section-number">04</span>
+            Lifestyle &amp; Environment (Optional)
+          </h2>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="climate">Primary Climate (optional)</label>
+              <select id="climate" onchange="onFieldChange()">
+                <option value="">Select your climate</option>
+                <option value="Tropical">Tropical &amp; Humid</option>
+                <option value="Desert">Desert &amp; Dry</option>
+                <option value="Temperate">Temperate</option>
+                <option value="Cold">Cold &amp; Dry</option>
+                <option value="Variable">Variable/Changing</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="water">Water Intake (optional)</label>
+              <select id="water" onchange="onFieldChange()">
+                <option value="">Select water intake</option>
+                <option value="Less than 1L">Less than 1L</option>
+                <option value="1–2L/day">1–2L/day</option>
+                <option value="2–3L/day">2–3L/day</option>
+                <option value="3L+">3L+</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group" style="grid-column: 1 / -1; margin-bottom: 0;">
+            <label for="diet">Diet Type (optional)</label>
+            <select id="diet" onchange="onFieldChange()">
+              <option value="">Select your diet type</option>
+              <option value="Balanced / healthy">Balanced / healthy</option>
+              <option value="High sugar / processed">High sugar / processed</option>
+              <option value="High dairy">High dairy</option>
+              <option value="Vegan / plant-based">Vegan / plant-based</option>
+              <option value="High junk food">High junk food</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Submit Section -->
+        <div style="margin-top: 3rem; margin-bottom: 3rem;">
+          <button type="submit" class="btn btn-primary btn-lg btn-block">Get My Skincare Routine</button>
+        </div>
+      </form>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="clinic-footer">
+    <div class="footer-container">
+      <div class="footer-section">
+        <h3>Skincare AI</h3>
+        <p style="color: rgba(255, 255, 255, 0.7); font-size: 14px;">Personalized skincare recommendations powered by AI.</p>
       </div>
-      <div class="concern-pill" tabindex="0" data-value="Oiliness / shine" onclick="toggleConcern(this)" onkeydown="if(event.key==='Enter')toggleConcern(this)">
-        <div class="pill-check"></div><span>Oiliness / shine</span>
-      </div>
-      <div class="concern-pill" tabindex="0" data-value="Pigmentation / dark spots" onclick="toggleConcern(this)" onkeydown="if(event.key==='Enter')toggleConcern(this)">
-        <div class="pill-check"></div><span>Pigmentation / dark spots</span>
-      </div>
-      <div class="concern-pill" tabindex="0" data-value="Anti-aging / wrinkles" onclick="toggleConcern(this)" onkeydown="if(event.key==='Enter')toggleConcern(this)">
-        <div class="pill-check"></div><span>Anti-aging / wrinkles</span>
-      </div>
-      <div class="concern-pill" tabindex="0" data-value="Redness / rosacea" onclick="toggleConcern(this)" onkeydown="if(event.key==='Enter')toggleConcern(this)">
-        <div class="pill-check"></div><span>Redness / rosacea</span>
-      </div>
-      <div class="concern-pill" tabindex="0" data-value="Uneven texture" onclick="toggleConcern(this)" onkeydown="if(event.key==='Enter')toggleConcern(this)">
-        <div class="pill-check"></div><span>Uneven texture</span>
-      </div>
-      <div class="concern-pill" tabindex="0" data-value="Dullness" onclick="toggleConcern(this)" onkeydown="if(event.key==='Enter')toggleConcern(this)">
-        <div class="pill-check"></div><span>Dullness</span>
+      <div class="footer-section">
+        <h3>Support</h3>
+        <ul>
+          <li><a href="#">Help & FAQ</a></li>
+          <li><a href="#">Contact</a></li>
+        </ul>
       </div>
     </div>
-    <div class="concern-error" id="concernError">Please select at least one skin concern</div>
-
-    <span class="section-title">Lifestyle & environment</span>
-
-    <div class="form-group" id="group-diet">
-      <label for="diet">Diet type</label>
-      <select id="diet" onchange="onFieldChange()">
-        <option value="">Select diet</option>
-        <option>Balanced / healthy</option><option>High sugar / processed</option>
-        <option>Dairy-heavy</option><option>Plant-based / vegan</option>
-        <option>High protein / gym-focused</option>
-      </select>
-      <div class="field-error">Please select your diet type</div>
+    <div class="footer-bottom">
+      <p>&copy; 2024 Skincare AI. All rights reserved.</p>
     </div>
-
-    <div class="form-group" id="group-climate">
-      <label for="climate">Climate you live in</label>
-      <select id="climate" onchange="onFieldChange()">
-        <option value="">Select climate</option>
-        <option>Hot & humid</option><option>Hot & dry</option>
-        <option>Temperate / mild</option><option>Cold & dry</option>
-        <option>Tropical</option>
-      </select>
-      <div class="field-error">Please select your climate</div>
-    </div>
-
-    <div class="form-group" id="group-hormonal">
-      <label for="hormonal">Hormonal status</label>
-      <select id="hormonal" onchange="onFieldChange()">
-        <option value="">Select status</option>
-        <option>Regular cycles, no issues</option><option>PCOS / hormonal acne</option>
-        <option>Pregnant / postpartum</option><option>Menopause / perimenopause</option>
-        <option>On hormonal contraception</option><option>Not applicable</option>
-      </select>
-      <div class="field-error">Please select hormonal status</div>
-    </div>
-
-    <div class="form-group" id="group-water">
-      <label for="water">Water intake</label>
-      <select id="water" onchange="onFieldChange()">
-        <option value="">Select</option>
-        <option>Less than 1L/day</option><option>1–2L/day</option>
-        <option>2–3L/day</option><option>3L+ per day</option>
-      </select>
-      <div class="field-error">Please select your water intake</div>
-    </div>
-
-    <span class="section-title">Skincare budget</span>
-
-    <div class="form-group full" id="group-budget">
-      <label for="budget">Monthly skincare budget (INR)</label>
-      <select id="budget" onchange="onFieldChange()">
-        <option value="">Select budget</option>
-        <option>Under ₹500 (Value)</option><option>₹500–₹1000 (Budget Friendly)</option>
-        <option>₹1000–₹2500 (Mid-range)</option><option>₹2500–₹5000 (Premium)</option>
-        <option>₹5000–₹10000 (High-end)</option><option>₹10000+ (Luxury)</option>
-      </select>
-      <div class="field-error">Please select your budget</div>
-    </div>
-
-    <!-- Live Preview -->
-    <div class="live-preview" id="livePreview" style="display:none;">
-      <div class="live-preview-title">📋 Your Profile Summary</div>
-      <div class="live-preview-content" id="previewContent"></div>
-    </div>
-  </div>
-
-  <div class="error-msg" id="errorMsg"></div>
-
-  <button class="analyze-btn" id="analyzeBtn" onclick="runAnalysis()">Initialize Sequence →</button>
-
-  <p class="disclaimer" style="text-align:left; margin-top:1rem;">⚠️ Algorithmic matching only. Consult a clinical dermatologist for medical diagnosis.</p>
+  </footer>
 </div>
 
 <script>
-  const selectFields = ['age','gender','skinType','skinTone','diet','climate','hormonal','water','budget'];
-  const allFields = [...selectFields, 'concerns'];
-  let selectedConcerns = [];
-
-  // --- Load saved data ---
-  window.onload = () => {
-    try {
-      const saved = sessionStorage.getItem('skin_userdata');
-      if (saved) {
-        const d = JSON.parse(saved);
-        selectFields.forEach(f => {
-          if (d[f]) {
-            const el = document.getElementById(f);
-            if (el) { el.value = d[f]; if (f === 'gender') updateHormonalOptions(); }
-          }
-        });
-        if (d.hormonal) document.getElementById('hormonal').value = d.hormonal;
-        if (d.concerns) {
-          const concerns = d.concerns.split(', ').filter(Boolean);
-          document.querySelectorAll('.concern-pill').forEach(pill => {
-            if (concerns.includes(pill.dataset.value)) { pill.classList.add('active'); pill.querySelector('.pill-check').textContent = '✓'; selectedConcerns.push(pill.dataset.value); }
-          });
-        }
-      }
-    } catch(e) {}
-    updateProgress();
-    updatePreview();
+// Form submission and processing
+document.getElementById('profileForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  
+  // Collect form data
+  const formData = {
+    age: document.getElementById('age').value,
+    gender: document.getElementById('gender').value,
+    skin_type: document.getElementById('skin_type').value,
+    fitzpatrick: document.getElementById('fitzpatrick').value,
+    concerns: Array.from(document.querySelectorAll('input[type="checkbox"]:checked'))
+      .map(el => el.value),
+    budget: document.getElementById('budget').value,
+    ingredients: document.getElementById('ingredients').value,
+    climate: document.getElementById('climate').value,
+    water: document.getElementById('water').value,
+    diet: document.getElementById('diet').value
   };
 
-  // --- Concern pills ---
-  function toggleConcern(el) {
-    const val = el.dataset.value;
-    const check = el.querySelector('.pill-check');
-    if (el.classList.contains('active')) {
-      el.classList.remove('active');
-      check.textContent = '';
-      selectedConcerns = selectedConcerns.filter(c => c !== val);
-    } else {
-      el.classList.add('active');
-      check.textContent = '✓';
-      selectedConcerns.push(val);
-    }
-    document.getElementById('concernError').classList.toggle('visible', selectedConcerns.length === 0);
-    onFieldChange();
+  // Validate
+  if (!formData.age || !formData.gender || !formData.skin_type || !formData.fitzpatrick) {
+    alert('Please fill in all required fields (Age, Gender, Skin Type, Skin Tone).');
+    return;
   }
 
-  // --- Hormonal options by gender ---
-  const hormonalOptions = {
-    'Female': ['Regular cycles, no issues','PCOS / hormonal acne','Pregnant / postpartum','Menopause / perimenopause','On hormonal contraception'],
-    'Male': ['Balanced / Healthy','High Testosterone (potential oiliness)','Low Testosterone (potential dryness)','Stress-related hormonal spikes','Not applicable'],
-    'Non-binary': ['Hormonal balance / Regular','Hormonal-related acne','Hormone Replacement Therapy (HRT)','Other / Fluctuating','Not applicable'],
-    'Prefer not to say': ['Hormonal balance / Regular','Hormonal-related acne','Other / Fluctuating','Not applicable']
-  };
+  // Update progress
+  updateProgressBar(100);
 
-  function updateHormonalOptions() {
-    const gender = document.getElementById('gender').value;
-    const sel = document.getElementById('hormonal');
-    const cur = sel.value;
-    sel.innerHTML = '<option value="">Select status</option>';
-    (hormonalOptions[gender] || []).forEach(opt => {
-      const o = document.createElement('option');
-      o.value = opt; o.textContent = opt; sel.appendChild(o);
+  // Submit to backend
+  try {
+    const response = await fetch('/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(formData)
     });
-    if (cur) sel.value = cur;
-  }
 
-  // --- Validation ---
-  function validate(showErrors) {
-    let valid = true;
-    selectFields.forEach(f => {
-      const group = document.getElementById('group-' + f);
-      const val = document.getElementById(f).value;
-      if (!val) {
-        if (showErrors) group.classList.add('has-error');
-        valid = false;
-      } else {
-        group.classList.remove('has-error');
-      }
-    });
-    if (selectedConcerns.length === 0) {
-      if (showErrors) document.getElementById('concernError').classList.add('visible');
-      valid = false;
+    if (response.ok) {
+      const result = await response.json();
+      // Store results and redirect
+      sessionStorage.setItem('analysisResult', JSON.stringify(result));
+      window.location.href = 'results.html';
     } else {
-      document.getElementById('concernError').classList.remove('visible');
+      const error = await response.json();
+      alert('Error: ' + (error.error || 'Please try again'));
     }
-    return valid;
+  } catch (error) {
+    alert('Connection error. Please try again.');
+    console.error(error);
   }
+});
 
-  // --- Progress & Preview ---
-  function onFieldChange() {
-    updateProgress();
-    updatePreview();
-  }
-
-  function updateProgress() {
-    let filled = 0;
-    selectFields.forEach(f => { if (document.getElementById(f).value) filled++; });
-    if (selectedConcerns.length > 0) filled++;
-    const pct = Math.round((filled / allFields.length) * 100);
-    document.getElementById('progressBar').style.width = pct + '%';
-  }
-
-  function updatePreview() {
-    const age = document.getElementById('age').value;
-    const skin = document.getElementById('skinType').value;
-    const tone = document.getElementById('skinTone').value;
-    const climate = document.getElementById('climate').value;
-    const budget = document.getElementById('budget').value;
-    const concerns = selectedConcerns.join(', ');
-
-    const parts = [];
-    if (age) parts.push(`<strong>${age}</strong> years`);
-    if (skin) parts.push(`<strong>${skin}</strong> skin`);
-    if (tone) parts.push(`<strong>${tone}</strong>`);
-    if (concerns) parts.push(`Concerns: <strong>${concerns}</strong>`);
-    if (climate) parts.push(`<strong>${climate}</strong> climate`);
-    if (budget) parts.push(`Budget: <strong>${budget}</strong>`);
-
-    const preview = document.getElementById('livePreview');
-    if (parts.length > 0) {
-      preview.style.display = 'block';
-      document.getElementById('previewContent').innerHTML = parts.join(' · ');
-    } else {
-      preview.style.display = 'none';
+function onFieldChange() {
+  const fields = document.querySelectorAll('input, select');
+  let filledCount = 0;
+  fields.forEach(field => {
+    if (field.type === 'checkbox') {
+      if (field.checked) filledCount++;
+    } else if (field.value) {
+      filledCount++;
     }
-  }
+  });
+  const progress = (filledCount / fields.length) * 100;
+  updateProgressBar(Math.min(progress, 90));
+}
 
-  // --- Submit ---
-  function getFormData() {
-    const d = {};
-    selectFields.forEach(f => d[f] = document.getElementById(f).value);
-    d.concerns = selectedConcerns.join(', ');
-    return d;
-  }
+function updateProgressBar(percent) {
+  document.getElementById('progressBar').style.width = percent + '%';
+}
 
-  function runAnalysis() {
-    const err = document.getElementById('errorMsg');
-    if (!validate(true)) {
-      err.textContent = 'Please complete all required fields before proceeding.';
-      err.classList.add('visible');
-      return;
-    }
-    err.classList.remove('visible');
-    const userData = getFormData();
-    sessionStorage.setItem('skin_userdata', JSON.stringify(userData));
-    window.location.href = 'results.html';
-  }
+function updateHormonalOptions() {
+  onFieldChange();
+}
 </script>
 </body>
 </html>

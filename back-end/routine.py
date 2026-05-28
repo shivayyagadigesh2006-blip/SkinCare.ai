@@ -20,6 +20,8 @@ def get_level_numeric(score):
 
 
 # --- CONCERN-TO-INGREDIENT REASONING MAP ---
+# Keywords cover both the form's checkbox values (e.g. 'Acne', 'Dryness') and
+# free-text variations so matching works regardless of capitalisation.
 REASONING_MAP = [
     {
         'concerns': ['acne', 'breakout'],
@@ -27,22 +29,22 @@ REASONING_MAP = [
         'reason': "it contains acne-fighting actives that unclog pores, reduce inflammation, and prevent future breakouts you're dealing with."
     },
     {
-        'concerns': ['dry', 'flak'],
+        'concerns': ['dry', 'dryness', 'flak'],
         'ingredients': ['hyaluronic', 'ceramide', 'glycerin', 'squalane', 'panthenol', 'shea'],
         'reason': "its blend of deep hydrating actives will repair your moisture barrier and stop the flakiness and tightness you're experiencing."
     },
     {
-        'concerns': ['pigment', 'dark spot', 'uneven'],
+        'concerns': ['pigment', 'dark spot', 'dark spots', 'uneven', 'texture'],
         'ingredients': ['vitamin c', 'niacinamide', 'alpha arbutin', 'kojic', 'tranexamic', 'licorice'],
         'reason': "it uses clinically-proven brightening agents to target your dark spots and even out your skin tone over 6-8 weeks."
     },
     {
-        'concerns': ['aging', 'wrinkle', 'fine line'],
+        'concerns': ['aging', 'wrinkle', 'wrinkles', 'fine line'],
         'ingredients': ['retinol', 'peptide', 'bakuchiol', 'collagen', 'coenzyme'],
         'reason': "the anti-aging actives will boost collagen production and cellular renewal to visibly reduce your wrinkles and fine lines."
     },
     {
-        'concerns': ['redness', 'rosacea', 'sensitive'],
+        'concerns': ['redness', 'rosacea', 'sensitive', 'sensitivity'],
         'ingredients': ['centella', 'aloe', 'chamomile', 'bisabolol', 'oat', 'allantoin'],
         'reason': "it contains soothing botanical actives that calm redness and strengthen your sensitive skin barrier."
     },
@@ -52,7 +54,7 @@ REASONING_MAP = [
         'reason': "its brightening formula revives dull skin by promoting gentle exfoliation and boosting radiance."
     },
     {
-        'concerns': ['oil', 'shine'],
+        'concerns': ['oil', 'oili', 'shine'],
         'ingredients': ['niacinamide', 'salicylic', 'zinc', 'clay', 'charcoal'],
         'reason': "it helps regulate sebum production and minimize pores to control the excess oiliness you're experiencing."
     },
@@ -157,7 +159,8 @@ def generate_routine_response(user_data, recommender_output):
     }
 
     # --- Analysis summary ---
-    st = user_data.get('skinType', 'Normal')
+    # Support both camelCase (legacy) and snake_case (form) field names
+    st = user_data.get('skinType') or user_data.get('skin_type', 'Normal')
     concerns = user_data.get('concerns', 'general wellness')
     water = user_data.get('water', '')
     climate = user_data.get('climate', '')
@@ -253,7 +256,8 @@ def generate_routine_response(user_data, recommender_output):
     tips_text = "\n".join(tips)
 
     # --- Fairness statement ---
-    tone = user_data.get('skinTone', 'Medium')
+    # Prefer full name (skinTone) set by the validator; fall back to fitzpatrick code
+    tone = user_data.get('skinTone') or user_data.get('fitzpatrick', 'your')
     fairness = f"Your recommendations are optimized for <strong>{tone}</strong> skin. "
     fairness += "Our AI ensures no bias in ingredient selection across the Fitzpatrick scale. "
     fairness += "Products are ranked purely on clinical efficacy for your specific concern profile, regardless of skin tone."

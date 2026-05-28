@@ -21,7 +21,8 @@ def calculate_severities(data):
     acne, dry, pigm, aging, sens = 0.0, 0.0, 0.0, 0.0, 0.0
 
     concerns = data.get('concerns', '')
-    skin_type = data.get('skinType', '')
+    # Support both camelCase (legacy) and snake_case (form)
+    skin_type = data.get('skinType') or data.get('skin_type', '')
     diet = data.get('diet', '')
     climate = data.get('climate', '')
     age_str = data.get('age', '')
@@ -29,26 +30,30 @@ def calculate_severities(data):
     gender = data.get('gender', '')
 
     # --- Base logic from concerns ---
-    if 'Acne' in concerns:
+    # Handles both form values (e.g. 'Acne', 'Dark Spots') and legacy strings
+    concerns_lower = concerns.lower()
+    if 'acne' in concerns_lower or 'breakout' in concerns_lower:
         acne += 8.0
-    if 'Dryness' in concerns or 'flakiness' in concerns:
+    if 'dryness' in concerns_lower or 'dry' in concerns_lower or 'flakiness' in concerns_lower:
         dry += 8.0
-    if 'Pigmentation' in concerns or 'dark spots' in concerns:
+    if 'dark spots' in concerns_lower or 'pigmentation' in concerns_lower:
         pigm += 8.0
-    if 'Anti-aging' in concerns or 'wrinkles' in concerns:
+    if 'wrinkles' in concerns_lower or 'anti-aging' in concerns_lower or 'fine line' in concerns_lower:
         aging += 8.0
-    if 'Redness' in concerns or 'rosacea' in concerns:
+    if 'redness' in concerns_lower or 'rosacea' in concerns_lower:
         sens += 6.0
-    if 'Oiliness' in concerns or 'shine' in concerns:
+    if 'oiliness' in concerns_lower or 'oily' in concerns_lower or 'shine' in concerns_lower:
         acne += 2.0
-    if 'Uneven texture' in concerns:
+    if 'texture' in concerns_lower or 'uneven texture' in concerns_lower:
         pigm += 3.0
         dry += 2.0
-    if 'Dullness' in concerns:
+    if 'sensitivity' in concerns_lower or 'sensitive' in concerns_lower:
+        sens += 4.0
+    if 'dullness' in concerns_lower:
         pigm += 3.0
         dry += 2.0
         aging += 1.0
-    if 'Sensitive' in skin_type:
+    if 'sensitive' in skin_type.lower():
         sens += 4.0
 
     # --- Skin type adjustments ---
@@ -87,15 +92,15 @@ def calculate_severities(data):
         acne += 1.0
         pigm += 0.5
 
-    # --- Age adjustments ---
-    if age_str in ['35–44']:
+    # --- Age adjustments --- (support both hyphens and en-dashes)
+    if age_str in ['35-44', '35–44']:
         aging += 3.0
-    elif age_str in ['45–54']:
+    elif age_str in ['45-54', '45–54']:
         aging += 5.0
     elif age_str == '55+':
         aging += 7.0
         dry += 1.5  # Mature skin tends to be drier
-    elif age_str == '13–17':
+    elif age_str in ['13-17', '13–17']:
         acne += 2.0  # Puberty
 
     # --- Hormonal adjustments ---
@@ -128,7 +133,7 @@ def calculate_severities(data):
     # --- Gender-specific baseline adjustments ---
     if gender == 'Male':
         acne += 0.5  # Higher sebum production on average
-    elif gender == 'Female' and age_str in ['45–54', '55+']:
+    elif gender == 'Female' and age_str in ['45-54', '45–54', '55+']:
         dry += 1.0  # Post-menopausal dryness
 
     # Cap all scores at 10.0
@@ -154,10 +159,14 @@ def build_user_features(data, feature_names):
     Returns:
         tuple: (feature_dict, severity_tuple)
     """
-    # Parse age
+    # Parse age — support both regular hyphens (form) and en-dashes (legacy)
     age_map = {
-        "13–17": 15, "18–24": 21, "25–34": 30,
-        "35–44": 40, "45–54": 50, "55+": 60
+        "13-17": 15, "13\u201317": 15,
+        "18-24": 21, "18\u201324": 21,
+        "25-34": 30, "25\u201334": 30,
+        "35-44": 40, "35\u201344": 40,
+        "45-54": 50, "45\u201354": 50,
+        "55+": 60
     }
     age = age_map.get(data.get('age'), 25)
 
@@ -182,8 +191,8 @@ def build_user_features(data, feature_names):
         if any(f.startswith(prefix) for prefix in categorical_prefixes):
             user_feat[f] = 0
 
-    # --- Skin Type ---
-    st = data.get('skinType', '')
+    # --- Skin Type --- (support both field names)
+    st = data.get('skinType') or data.get('skin_type', '')
     key = f'Skin_Type_{st}'
     if st and key in user_feat:
         user_feat[key] = 1
@@ -347,17 +356,35 @@ def recommend_products(data, model, products_df, feature_names, precomputed_feat
 
 
 def _parse_budget(budget_txt):
-    """Parse budget text to min/max price range."""
-    if 'Under ₹500' in budget_txt:
+    """Parse budget text to min/max price range.
+    Handles both the form's English labels (Budget, Mid-range, Premium, Luxury)
+    and the legacy INR string format.
+    """
+    b = budget_txt.strip()
+
+    # Form values
+    if b == 'Budget':
+        return 0, 800
+    elif b == 'Mid-range':
+        return 800, 2500
+    elif b == 'Premium':
+        return 2500, 6000
+    elif b == 'Luxury':
+        return 6000, 999999
+
+    # Legacy INR string format
+    if 'Under \u20b9500' in b:
         return 0, 500
-    elif '₹500–₹1000' in budget_txt:
+    elif '\u20b9500' in b and '\u20b91000' in b:
         return 500, 1000
-    elif '₹1000–₹2500' in budget_txt:
+    elif '\u20b91000' in b and '\u20b92500' in b:
         return 1000, 2500
-    elif '₹2500–₹5000' in budget_txt:
+    elif '\u20b92500' in b and '\u20b95000' in b:
         return 2500, 5000
-    elif '₹5000–₹10000' in budget_txt:
+    elif '\u20b95000' in b and '\u20b910000' in b:
         return 5000, 10000
-    elif '₹10000+' in budget_txt:
+    elif '\u20b910000' in b:
         return 10000, 999999
+
+    # Default: no price filter
     return 0, 999999
