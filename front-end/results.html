@@ -40,6 +40,22 @@
           <p class="hero-subtitle">Your personalized skincare routine is ready. Follow these recommendations to achieve healthy, radiant skin.</p>
         </section>
 
+        <!-- Face Scan Result -->
+        <section id="scanResultSection" style="margin-bottom: 3rem; display: none;">
+          <h2 class="section-title">Face Scan Result</h2>
+          <div class="result-card" id="scanResultCard"></div>
+        </section>
+
+        <section id="aiOverviewSection" style="margin-bottom: 3rem; display: none;">
+          <h2 class="section-title">AI Process Summary</h2>
+          <div class="result-card" id="aiOverviewCard"></div>
+        </section>
+
+        <section id="productHighlightsSection" style="margin-bottom: 3rem; display: none;">
+          <h2 class="section-title">Top Recommended Products</h2>
+          <div class="result-card" id="productHighlightsCard"></div>
+        </section>
+
         <!-- Section 1: Analysis -->
         <section style="margin-bottom: 3rem;">
           <h2 class="section-title">Your Skin Profile</h2>
@@ -210,6 +226,73 @@ function displayResults(result) {
   const userSummary = result.user_summary || 'Your Personalised Skincare Routine';
   document.getElementById('userSummary').textContent = userSummary;
 
+  // Display face scan result first, if available
+  const scanSection = document.getElementById('scanResultSection');
+  const scanCard = document.getElementById('scanResultCard');
+  if (result.face_scan && scanSection && scanCard) {
+    scanSection.style.display = 'block';
+    scanCard.innerHTML = `
+      <div style="display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; align-items:center;">
+        <div>
+          <h3 style="margin-top:0; margin-bottom:0.75rem;">Detected Skin Concern</h3>
+          <p style="margin:0 0 0.5rem; color: var(--color-text-dim);">AI analysis of your uploaded face photo.</p>
+          <p style="margin:0; font-weight:600; color: var(--color-primary);">${escapeHtml(result.face_scan.label)}</p>
+          <p style="margin:0.5rem 0 0 0; color: var(--color-text-muted);">Confidence: ${Math.round((result.face_scan.confidence || 0) * 100)}%</p>
+        </div>
+        <div style="min-width: 180px; padding: 1rem; background: #F4FBF9; border: 1px solid #C7E9D9; border-radius: 12px;">
+          <strong style="display:block; margin-bottom:0.5rem;">Included in routine:</strong>
+          <p style="margin:0; color: var(--color-text-dim);">The AI-detected concern has been merged with your profile to sharpen product recommendations.</p>
+        </div>
+      </div>
+    `;
+  } else if (scanSection) {
+    scanSection.style.display = 'none';
+  }
+
+  // AI process summary
+  const aiSection = document.getElementById('aiOverviewSection');
+  const aiCard = document.getElementById('aiOverviewCard');
+  if (aiSection && aiCard && (result.ai_process_summary || (result.detected_concerns && result.detected_concerns.length))) {
+    aiSection.style.display = 'block';
+    aiCard.innerHTML = `
+      <div style="display:flex; flex-direction:column; gap:1rem;">
+        ${result.ai_process_summary ? `<p style="margin:0; color: var(--color-text-dim);">${result.ai_process_summary}</p>` : ''}
+        ${result.detected_concerns && result.detected_concerns.length ? `
+          <div style="padding:1rem; border-radius: 12px; background: #ffffff; border: 1px solid #E5E7EB;">
+            <strong>Detected concerns:</strong>
+            <p style="margin:0.5rem 0 0 0; color: var(--color-text-dim);">${escapeHtml(result.detected_concerns.join(', '))}</p>
+          </div>
+        ` : ''}
+      </div>
+    `;
+  } else if (aiSection) {
+    aiSection.style.display = 'none';
+  }
+
+  // Recommended products highlights
+  const productSection = document.getElementById('productHighlightsSection');
+  const productCard = document.getElementById('productHighlightsCard');
+  if (productSection && productCard && Array.isArray(result.recommended_products) && result.recommended_products.length) {
+    productSection.style.display = 'block';
+    productCard.innerHTML = `<div class="highlight-grid">${result.recommended_products.map((product) => `
+      <div class="highlight-card">
+        <div class="highlight-card-header">
+          <div>
+            <div class="highlight-card-title">${escapeHtml(product.name)}</div>
+            <div class="highlight-card-meta">${escapeHtml(product.category)} · ${escapeHtml(product.price)}</div>
+          </div>
+          <div class="highlight-card-price">${escapeHtml(product.price)}</div>
+        </div>
+        <div class="highlight-card-body">
+          <div class="highlight-card-ingredients">${escapeHtml(product.ingredients.replace(/\|/g, ' · '))}</div>
+          ${product.why ? `<p class="highlight-card-why">${escapeHtml(product.why)}</p>` : ''}
+        </div>
+      </div>
+    `).join('')}</div>`;
+  } else if (productSection) {
+    productSection.style.display = 'none';
+  }
+
   // Display analysis
   if (result.analysis) {
     document.getElementById('analysisContent').innerHTML = result.analysis;
@@ -311,6 +394,9 @@ function buildClinicalPdfReport(result) {
   }
 
   const unique = dedupeProducts(products);
+  const pdfProducts = (result.recommended_products && result.recommended_products.length)
+    ? result.recommended_products
+    : unique;
 
   const summaryLine = buildProfileLineFromAnalysisHtml(document.getElementById('analysisContent')?.innerHTML || '');
   const tipsText = (result && result.tips) ? String(result.tips) : '';
@@ -337,9 +423,30 @@ function buildClinicalPdfReport(result) {
         <div class="pdf-summary-text">${escapeHtml(summaryLine || 'Personalised skincare recommendations based on your skin profile.')}</div>
       </div>
 
+      ${result.ai_process_summary || (result.detected_concerns && result.detected_concerns.length) ? `
+      <div class="pdf-summary">
+        <div class="pdf-summary-title">AI Process Summary</div>
+        <div class="pdf-summary-text">${escapeHtml(result.ai_process_summary || 'AI-driven analysis combined your profile with detected skin concerns to generate tailored recommendations.')}</div>
+      </div>
+      ` : ''}
+
+      ${result.detected_concerns && result.detected_concerns.length ? `
+      <div class="pdf-summary">
+        <div class="pdf-summary-title">Detected Concerns</div>
+        <div class="pdf-summary-text">${escapeHtml(Array.isArray(result.detected_concerns) ? result.detected_concerns.join(', ') : result.detected_concerns)}</div>
+      </div>
+      ` : ''}
+
+      ${result.face_scan ? `
+      <div class="pdf-summary">
+        <div class="pdf-summary-title">Face Scan Findings</div>
+        <div class="pdf-summary-text">Detected concern: ${escapeHtml(result.face_scan.label)} with ${Math.round((result.face_scan.confidence || 0) * 100)}% confidence.</div>
+      </div>
+      ` : ''}
+
       <div class="pdf-table-wrap">
         <div class="pdf-section-title">Recommended Products (₹ INR)</div>
-        ${unique.length ? `
+        ${pdfProducts.length ? `
           <table class="pdf-table">
             <thead>
               <tr>
@@ -351,7 +458,7 @@ function buildClinicalPdfReport(result) {
               </tr>
             </thead>
             <tbody>
-              ${unique.map(p => `
+              ${pdfProducts.map(p => `
                 <tr>
                   <td>${escapeHtml(p.phase || '-')}</td>
                   <td>
@@ -359,8 +466,8 @@ function buildClinicalPdfReport(result) {
                     ${p.why ? `<div class="pdf-prod-why">${escapeHtml(p.why)}</div>` : ''}
                   </td>
                   <td>${escapeHtml(p.category || '-')}</td>
-                  <td class="pdf-price">${escapeHtml(p.price)}</td>
-                  <td>${escapeHtml(p.actives || '-')}</td>
+                  <td class="pdf-price">${escapeHtml(p.price || '₹0')}</td>
+                  <td>${escapeHtml(p.ingredients ? p.ingredients.replace(/\|/g, ' · ') : (p.actives || '-'))}</td>
                 </tr>
               `).join('')}
             </tbody>

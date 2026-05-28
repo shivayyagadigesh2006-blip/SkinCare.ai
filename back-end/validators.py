@@ -40,8 +40,8 @@ ALLOWED_SUN_EXPOSURE = ['Minimal', 'Moderate', 'High']
 # Budget options from the form's <select>
 ALLOWED_BUDGET = ['Budget', 'Mid-range', 'Premium', 'Luxury']
 
-# Only these four fields are strictly required for the form to work
-REQUIRED_FIELDS = ['age', 'gender', 'skin_type', 'fitzpatrick']
+# Required fields for the form to work
+REQUIRED_FIELDS = ['age', 'gender', 'skin_type', 'fitzpatrick', 'budget']
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────
@@ -143,6 +143,24 @@ def validate_profile(data):
 
     concerns_str = ', '.join(concern_list)
     sanitized['concerns'] = concerns_str
+
+    # ── Detected skin concerns from face scan (optional) ────────────────
+    raw_detected = data.get('detected_concerns', [])
+    if isinstance(raw_detected, list):
+        detected_list = [c.strip() for c in raw_detected if isinstance(c, str) and c.strip()]
+    else:
+        detected_list = [c.strip() for c in _str(raw_detected).split(',') if c.strip()]
+
+    invalid_detected = [c for c in detected_list if c not in ALLOWED_CONCERNS]
+    if invalid_detected:
+        print(f'[WARN] Unknown detected concern(s) skipped: {", ".join(invalid_detected)}')
+        detected_list = [c for c in detected_list if c in ALLOWED_CONCERNS]
+
+    sanitized['detected_concerns'] = detected_list
+
+    # ── Concern requirement ─────────────────────────────────────────────────
+    if not concern_list and not detected_list:
+        errors['concerns'] = 'Please select at least one primary skin concern or scan your face for automatic detection.'
 
     # ── Climate ────────────────────────────────────────────────────────────
     climate = _str(data.get('climate', ''))

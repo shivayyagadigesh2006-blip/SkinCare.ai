@@ -44,9 +44,9 @@
           </h2>
 
           <div class="alert alert-info" style="margin-bottom: 1.5rem;">
-            <strong>Required:</strong> Age range, gender, skin type, and Fitzpatrick skin tone.
+            <strong>Required:</strong> Age range, gender, skin type, Fitzpatrick skin tone, budget, and at least one primary concern.
             <br>
-            <strong>Optional:</strong> Concerns and budget (helps us suggest more suitable products). Prices are shown in <strong>₹ (INR)</strong>.
+            <strong>Note:</strong> Concerns can be selected manually or detected automatically via face scan. Prices are shown in <strong>₹ (INR)</strong>.
           </div>
           
           <div class="form-row">
@@ -76,10 +76,51 @@
           </div>
         </div>
 
-        <!-- Section 2: Skin Profile -->
+        <!-- Section 2: Face Scan -->
         <div class="form-section">
           <h2 class="form-section-title">
             <span class="form-section-number">02</span>
+            Face Scan
+          </h2>
+          <p style="color: var(--color-text-muted); margin-bottom: 1rem;">Use AI-powered face analysis to surface concerns that help sharpen your recommendations.</p>
+
+          <div class="scan-panel">
+            <div class="form-row" style="align-items: flex-end; gap: 1.5rem;">
+              <div class="form-group" style="flex: 1 1 320px;">
+                <label for="faceImage">Upload Face Photo</label>
+                <div class="file-upload-container">
+                  <label class="btn btn-primary upload-button" for="faceImage">Choose file</label>
+                  <span class="upload-filename" id="faceFileName">No file chosen</span>
+                  <button type="button" class="upload-remove" id="removeFaceButton" onclick="clearFaceSelection()" title="Remove photo" aria-label="Remove photo" style="display:none;">✕</button>
+                  <input type="file" id="faceImage" accept="image/*" onchange="onFaceImageSelected()" hidden>
+                </div>
+                <small style="color: var(--color-text-muted);">Use a clear, front-facing photo for AI concern detection.</small>
+              </div>
+              <div class="scan-preview-wrapper" id="scanPreview" style="display:none;">
+                <button type="button" class="scan-preview-close" onclick="clearFaceSelection()" aria-label="Remove selected photo">✕</button>
+                <img id="scanPreviewImage" alt="Face preview">
+              </div>
+            </div>
+
+            <div class="scan-actions">
+              <button type="button" class="btn btn-primary" id="scanButton" onclick="startFaceScan()" disabled style="display:none;">Scan Face</button>
+              <span class="scan-status-text" id="scanStatusText">Upload a clear photo to start the scan.</span>
+            </div>
+
+            <div class="scan-animation" id="scanAnimation" style="display:none;">
+              <div class="scan-beam"></div>
+              <div class="scan-beam scan-beam--delay"></div>
+              <div class="scan-beam scan-beam--delay2"></div>
+            </div>
+
+            <div class="scan-result" id="scanResult" style="display:none;"></div>
+          </div>
+        </div>
+
+        <!-- Section 3: Skin Profile -->
+        <div class="form-section">
+          <h2 class="form-section-title">
+            <span class="form-section-number">03</span>
             Skin Profile
           </h2>
           
@@ -149,17 +190,17 @@
           </div>
         </div>
 
-        <!-- Section 3: Optional Preferences -->
+        <!-- Section 4: Optional Preferences -->
         <div class="form-section">
           <h2 class="form-section-title">
-            <span class="form-section-number">03</span>
+            <span class="form-section-number">04</span>
             Optional Preferences (Recommended)
           </h2>
           
           <div class="form-row">
             <div class="form-group">
-              <label for="budget">Budget Range (per product, optional)</label>
-              <select id="budget" onchange="onFieldChange()">
+              <label for="budget">Budget Range (per product) <span style="color:#a85858;">*</span></label>
+              <select id="budget" onchange="onFieldChange()" required>
                 <option value="">Select your budget</option>
                 <option value="Budget">Budget (₹0–₹800)</option>
                 <option value="Mid-range">Mid-range (₹800–₹2,500)</option>
@@ -178,7 +219,7 @@
         <!-- Section 4: Lifestyle & Environment -->
         <div class="form-section">
           <h2 class="form-section-title">
-            <span class="form-section-number">04</span>
+            <span class="form-section-number">05</span>
             Lifestyle &amp; Environment (Optional)
           </h2>
 
@@ -263,6 +304,7 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
     fitzpatrick: document.getElementById('fitzpatrick').value,
     concerns: Array.from(document.querySelectorAll('input[type="checkbox"]:checked'))
       .map(el => el.value),
+    detected_concerns: faceScanResult ? faceScanResult.detected_concerns : [],
     budget: document.getElementById('budget').value,
     ingredients: document.getElementById('ingredients').value,
     climate: document.getElementById('climate').value,
@@ -271,8 +313,8 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
   };
 
   // Validate
-  if (!formData.age || !formData.gender || !formData.skin_type || !formData.fitzpatrick) {
-    alert('Please fill in all required fields (Age, Gender, Skin Type, Skin Tone).');
+  if (!formData.age || !formData.gender || !formData.skin_type || !formData.fitzpatrick || !formData.budget || !formData.concerns.length) {
+    alert('Please fill in all required fields: Age, Gender, Skin Type, Skin Tone, Budget, and at least one primary concern.');
     return;
   }
 
@@ -289,6 +331,9 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
 
     if (response.ok) {
       const result = await response.json();
+      if (faceScanResult) {
+        result.face_scan = faceScanResult;
+      }
       // Store results and redirect
       sessionStorage.setItem('analysisResult', JSON.stringify(result));
       window.location.href = 'results.html';
@@ -302,27 +347,147 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
   }
 });
 
-function onFieldChange() {
-  const fields = document.querySelectorAll('input, select');
-  let filledCount = 0;
-  fields.forEach(field => {
-    if (field.type === 'checkbox') {
-      if (field.checked) filledCount++;
-    } else if (field.value) {
-      filledCount++;
+  let faceScanResult = null;
+
+  function onFaceImageSelected() {
+    const fileInput = document.getElementById('faceImage');
+    const scanButton = document.getElementById('scanButton');
+    const scanPreview = document.getElementById('scanPreview');
+    const previewImage = document.getElementById('scanPreviewImage');
+    const scanStatusText = document.getElementById('scanStatusText');
+    const fileName = document.getElementById('faceFileName');
+    const removeButton = document.getElementById('removeFaceButton');
+
+    if (!fileInput.files || !fileInput.files.length) {
+      scanButton.disabled = true;
+      scanButton.style.display = 'none';
+      scanStatusText.textContent = 'Upload a clear photo to start the scan.';
+      scanPreview.style.display = 'none';
+      faceScanResult = null;
+      if (fileName) fileName.textContent = 'No file chosen';
+      if (removeButton) removeButton.style.display = 'none';
+      return;
     }
-  });
-  const progress = (filledCount / fields.length) * 100;
-  updateProgressBar(Math.min(progress, 90));
-}
 
-function updateProgressBar(percent) {
-  document.getElementById('progressBar').style.width = percent + '%';
-}
+    const file = fileInput.files[0];
+    scanButton.disabled = false;
+    scanButton.style.display = 'inline-flex';
+    scanStatusText.textContent = 'Ready to scan your face photo.';
+    scanPreview.style.display = 'block';
+    fileName.textContent = file.name;
+    if (removeButton) removeButton.style.display = 'inline-flex';
+    previewImage.src = URL.createObjectURL(file);
+    previewImage.onload = () => URL.revokeObjectURL(previewImage.src);
+  }
 
-function updateHormonalOptions() {
-  onFieldChange();
-}
+  async function startFaceScan() {
+    const fileInput = document.getElementById('faceImage');
+    const scanButton = document.getElementById('scanButton');
+    const scanStatusText = document.getElementById('scanStatusText');
+    const scanAnimation = document.getElementById('scanAnimation');
+    const scanResult = document.getElementById('scanResult');
+
+    if (!fileInput.files || !fileInput.files.length) {
+      alert('Please upload a face photo first.');
+      return;
+    }
+
+    scanButton.disabled = true;
+    scanStatusText.textContent = 'Scanning your skin concerns...';
+    scanAnimation.style.display = 'flex';
+    scanResult.style.display = 'none';
+    scanResult.innerHTML = '';
+
+    const formData = new FormData();
+    formData.append('face_image', fileInput.files[0]);
+
+    try {
+      const response = await fetch('/scan-face', {
+        method: 'POST',
+        body: formData
+      });
+
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || 'Face scan failed.');
+      }
+
+      faceScanResult = result;
+      setDetectedConcerns(result.detected_concerns || []);
+      scanStatusText.textContent = result.message || 'Face scan complete.';
+      scanResult.style.display = 'block';
+      scanResult.innerHTML = `
+        <div class="alert alert-success">
+          <strong>AI Detected:</strong> ${result.detected_concerns.join(', ')}
+          <br>
+          <strong>Confidence:</strong> ${Math.round((result.face_scan?.confidence || 0) * 100)}%
+        </div>
+      `;
+    } catch (error) {
+      scanStatusText.textContent = 'Face scan failed. Please try a clearer image.';
+      scanResult.style.display = 'block';
+      scanResult.innerHTML = `<div class="alert alert-warning">${error.message}</div>`;
+      console.error(error);
+    } finally {
+      scanAnimation.style.display = 'none';
+      scanButton.disabled = false;
+    }
+  }
+
+  function setDetectedConcerns(detectedConcerns) {
+    if (!Array.isArray(detectedConcerns)) {
+      return;
+    }
+
+    const checkboxes = document.querySelectorAll('input[type="checkbox"]');
+    checkboxes.forEach((checkbox) => {
+      checkbox.checked = detectedConcerns.includes(checkbox.value) || checkbox.checked;
+    });
+  }
+
+  function clearFaceSelection() {
+    const fileInput = document.getElementById('faceImage');
+    const scanPreview = document.getElementById('scanPreview');
+    const previewImage = document.getElementById('scanPreviewImage');
+    const fileName = document.getElementById('faceFileName');
+    const scanButton = document.getElementById('scanButton');
+    const scanStatusText = document.getElementById('scanStatusText');
+    const removeButton = document.getElementById('removeFaceButton');
+
+    fileInput.value = '';
+    faceScanResult = null;
+    scanPreview.style.display = 'none';
+    previewImage.src = '';
+    fileName.textContent = 'No file chosen';
+    scanButton.disabled = true;
+    scanButton.style.display = 'none';
+    scanStatusText.textContent = 'Upload a clear photo to start the scan.';
+    if (removeButton) {
+      removeButton.style.display = 'none';
+    }
+  }
+
+  function onFieldChange() {
+    const fields = document.querySelectorAll('input, select');
+    let filledCount = 0;
+    fields.forEach(field => {
+      if (field.type === 'checkbox') {
+        if (field.checked) filledCount++;
+      } else if (field.value) {
+        filledCount++;
+      }
+    });
+    const progress = (filledCount / fields.length) * 100;
+    updateProgressBar(Math.min(progress, 90));
+  }
+
+  function updateProgressBar(percent) {
+    document.getElementById('progressBar').style.width = percent + '%';
+  }
+
+  function updateHormonalOptions() {
+    onFieldChange();
+  }
 </script>
 </body>
 </html>

@@ -7,6 +7,9 @@ All business logic lives in validators.py, recommender.py, and routine.py.
 import os
 import pandas as pd
 import joblib
+import h5py
+import numpy as np
+from PIL import Image
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 
@@ -19,6 +22,9 @@ base_dir = os.path.dirname(os.path.abspath(__file__))
 frontend_dir = os.path.join(base_dir, '../front-end')
 data_dir = os.path.join(base_dir, '../data')
 model_path = os.path.join(base_dir, 'trained_skincare_model.joblib')
+scan_model_path = os.path.join(base_dir, 'skin_defect_detection_model_augmented.h5')
+scan_model_weights = {}
+scan_model_classes = ['Acne', 'Dark Spots', 'Wrinkles']
 
 app = Flask(__name__, static_folder=frontend_dir, static_url_path='')
 CORS(app)
@@ -35,6 +41,120 @@ if os.path.exists(model_path):
         print(f"[ERROR] Error loading model: {e}")
 else:
     print(f"[WARN] Model file not found at {model_path}")
+
+
+def load_skin_scan_weights(path):
+    weights = {}
+    if not os.path.exists(path):
+        return weights
+
+    try:
+        with h5py.File(path, 'r') as f:
+            for layer in ['conv2d', 'conv2d_1', 'conv2d_2', 'dense', 'dense_1']:
+                layer_group = f['model_weights'][layer]['sequential'][layer]
+                weights[f'{layer}_kernel'] = np.array(layer_group['kernel'])
+                weights[f'{layer}_bias'] = np.array(layer_group['bias'])
+    except Exception as e:
+        print(f"[ERROR] Could not load face scan model weights: {e}")
+    return weights
+
+
+def relu(x):
+    return np.maximum(x, 0.0)
+
+
+def softmax(logits):
+    vals = np.exp(logits - np.max(logits))
+    return vals / np.sum(vals)
+
+
+def conv2d_valid(x, kernel, bias):
+    kh, kw, _, out_channels = kernel.shape
+    h, w, _ = x.shape
+    oh = h - kh + 1
+    ow = w - kw + 1
+    out = np.zeros((oh, ow, out_channels), dtype=np.float32)
+
+    for oc in range(out_channels):
+        filt = kernel[..., oc]
+        accumulator = np.zeros((oh, ow), dtype=np.float32)
+        for i in range(kh):
+            for j in range(kw):
+                accumulator += np.sum(x[i:i + oh, j:j + ow, :] * filt[i, j, :], axis=2)
+        out[..., oc] = accumulator + bias[oc]
+
+    return out
+
+
+def max_pool2d(x):
+    h, w, c = x.shape
+    x = x[: h - (h % 2), : w - (w % 2), :]
+    return x.reshape(h // 2, 2, w // 2, 2, c).max(axis=(1, 3))
+
+
+def dense(x, kernel, bias):
+    return np.dot(x, kernel) + bias
+
+
+def preprocess_face_image(file_storage):
+    image = Image.open(file_storage)
+    if image.mode != 'RGB':
+        image = image.convert('RGB')
+    image = image.resize((224, 224), Image.LANCZOS)
+    array = np.array(image, dtype=np.float32) / 255.0
+    if array.ndim == 2:
+        array = np.stack([array] * 3, axis=-1)
+    return array
+
+
+def run_skin_scan_model(image_array):
+    if not scan_model_weights:
+        raise RuntimeError('Skin scan model is not loaded.')
+
+    x = relu(conv2d_valid(image_array, scan_model_weights['conv2d_kernel'], scan_model_weights['conv2d_bias']))
+    x = max_pool2d(x)
+    x = relu(conv2d_valid(x, scan_model_weights['conv2d_1_kernel'], scan_model_weights['conv2d_1_bias']))
+    x = max_pool2d(x)
+    x = relu(conv2d_valid(x, scan_model_weights['conv2d_2_kernel'], scan_model_weights['conv2d_2_bias']))
+    x = max_pool2d(x)
+    x = x.reshape(-1)
+    x = relu(dense(x, scan_model_weights['dense_kernel'], scan_model_weights['dense_bias']))
+    logits = dense(x, scan_model_weights['dense_1_kernel'], scan_model_weights['dense_1_bias'])
+    probabilities = softmax(logits)
+
+    index = int(np.argmax(probabilities))
+    return {
+        'label': scan_model_classes[index],
+        'confidence': float(probabilities[index]),
+        'probabilities': {
+            scan_model_classes[i]: float(probabilities[i])
+            for i in range(len(scan_model_classes))
+        }
+    }
+
+
+def merge_detected_concerns(sanitized):
+    concerns = [c.strip() for c in sanitized.get('concerns', '').split(',') if c.strip()]
+    detected = sanitized.get('detected_concerns', [])
+    if isinstance(detected, str):
+        detected = [c.strip() for c in detected.split(',') if c.strip()]
+    if isinstance(detected, list):
+        detected = [c.strip() for c in detected if isinstance(c, str) and c.strip()]
+    else:
+        detected = []
+
+    for value in detected:
+        if value not in concerns:
+            concerns.append(value)
+
+    sanitized['concerns'] = ', '.join(concerns)
+    return sanitized
+
+scan_model_weights = load_skin_scan_weights(scan_model_path)
+if scan_model_weights:
+    print('[OK] Skin defect detection model loaded successfully.')
+else:
+    print(f"[WARN] Skin defect detection model file not found or could not be loaded at {scan_model_path}")
 
 # Load products database
 products_df = pd.DataFrame()
@@ -98,7 +218,8 @@ def analyze():
 
         sanitized = validation['sanitized']
 
-        # Step 2: Get recommendations
+        # Step 2: Merge optional face-scan concerns and get recommendations
+        sanitized = merge_detected_concerns(sanitized)
         rec_out = recommend_products(
             sanitized, model, products_df,
             feature_names, precomputed_features
@@ -112,6 +233,41 @@ def analyze():
         print(f"[ERROR] Error analyzing profile: {e}")
         return jsonify({
             'error': 'An internal error occurred. Please try again.',
+            'details': str(e)
+        }), 500
+
+
+@app.route('/scan-face', methods=['POST'])
+def scan_face():
+    if not scan_model_weights:
+        return jsonify({
+            'error': 'Face scan model is unavailable. Please try again later.'
+        }), 503
+
+    if 'face_image' not in request.files:
+        return jsonify({
+            'error': 'No face image uploaded. Attach an image under name face_image.'
+        }), 400
+
+    face_image = request.files['face_image']
+    if face_image.filename == '':
+        return jsonify({
+            'error': 'Invalid face image upload.'
+        }), 400
+
+    try:
+        image_array = preprocess_face_image(face_image)
+        detection = run_skin_scan_model(image_array)
+        return jsonify({
+            'success': True,
+            'detected_concerns': [detection['label']],
+            'face_scan': detection,
+            'message': 'Detected ' + detection['label'] + ' with ' + str(int(detection['confidence'] * 100)) + '% confidence.'
+        })
+    except Exception as e:
+        print('[ERROR] Face scan failed: ' + str(e))
+        return jsonify({
+            'error': 'Face scan failed. Please upload a clearer front-facing photo and try again.',
             'details': str(e)
         }), 500
 

@@ -271,11 +271,48 @@ def generate_routine_response(user_data, recommender_output):
         explanation += "<br><br>⚠️ <strong>Note:</strong> We found limited products in your exact budget range. "
         explanation += "Consider adjusting your budget for more options, or we've included the closest matches."
 
+    # Prepare the report summary and top products for the frontend and PDF.
+    user_summary = f"AI personalised skincare report for {st} skin with concerns: {concerns}."
+    detected_concerns_list = []
+    if isinstance(concerns, str):
+        detected_concerns_list = [c.strip() for c in concerns.split(',') if c.strip()]
+    elif isinstance(concerns, list):
+        detected_concerns_list = [c.strip() for c in concerns if isinstance(c, str) and c.strip()]
+
+    recommended_products = []
+    seen = set()
+    for item in top_items:
+        if not item or not item.get('Brand') or not item.get('Category'):
+            continue
+        label = f"{item['Brand']}|{item['Category']}|{item.get('Price', '')}"
+        if label in seen:
+            continue
+        seen.add(label)
+        recommended_products.append({
+            'name': item['Brand'],
+            'category': item['Category'],
+            'price': f"₹{item.get('Price', '')}",
+            'ingredients': item.get('Ingredients', ''),
+            'why': _generate_reasoning(concerns, item.get('Ingredients', ''), item['Category']),
+            'url': _amazon_url(item['Brand'], item['Category'])
+        })
+        if len(recommended_products) >= 4:
+            break
+
+    ai_process_summary = (
+        "Our AI process blends your profile information, selected concerns, and face-scan inputs to deliver a targeted routine. "
+        "Recommended products are prioritized by concern relevance, formulation strength, and predicted efficacy for your skin."
+    )
+
     return {
         "metrics": metrics,
         "analysis": analysis,
         "routine": routine_html,
         "explanation": explanation,
         "tips": tips_text,
-        "fairness": fairness
+        "fairness": fairness,
+        "user_summary": user_summary,
+        "ai_process_summary": ai_process_summary,
+        "detected_concerns": detected_concerns_list,
+        "recommended_products": recommended_products
     }
