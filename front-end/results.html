@@ -229,19 +229,25 @@ function displayResults(result) {
   // Display face scan result first, if available
   const scanSection = document.getElementById('scanResultSection');
   const scanCard = document.getElementById('scanResultCard');
-  if (result.face_scan && scanSection && scanCard) {
+  const faceScan = normalizeFaceScan(result.face_scan);
+  if (faceScan && scanSection && scanCard) {
+    const topPredictions = Array.isArray(faceScan.top_predictions) ? faceScan.top_predictions : [];
+    const scanLabel = faceScan.detected === false || faceScan.is_confident === false
+      ? 'No visible concern detected'
+      : (faceScan.label || 'No visible concern detected');
     scanSection.style.display = 'block';
     scanCard.innerHTML = `
       <div style="display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; align-items:center;">
         <div>
           <h3 style="margin-top:0; margin-bottom:0.75rem;">Detected Skin Concern</h3>
           <p style="margin:0 0 0.5rem; color: var(--color-text-dim);">AI analysis of your uploaded face photo.</p>
-          <p style="margin:0; font-weight:600; color: var(--color-primary);">${escapeHtml(result.face_scan.label)}</p>
-          <p style="margin:0.5rem 0 0 0; color: var(--color-text-muted);">Confidence: ${Math.round((result.face_scan.confidence || 0) * 100)}%</p>
+          <p style="margin:0; font-weight:600; color: var(--color-primary);">${escapeHtml(scanLabel)}</p>
+          <p style="margin:0.5rem 0 0 0; color: var(--color-text-muted);">Confidence: ${formatConfidence(faceScan.confidence)}</p>
+          ${topPredictions.length ? `<p style="margin:0.35rem 0 0 0; color: var(--color-text-muted); font-size:0.95rem;">Top matches: ${escapeHtml(topPredictions.map(item => `${item.label} ${formatConfidence(item.confidence)}`).join(', '))}</p>` : ''}
         </div>
         <div style="min-width: 180px; padding: 1rem; background: #F4FBF9; border: 1px solid #C7E9D9; border-radius: 12px;">
           <strong style="display:block; margin-bottom:0.5rem;">Included in routine:</strong>
-          <p style="margin:0; color: var(--color-text-dim);">The AI-detected concern has been merged with your profile to sharpen product recommendations.</p>
+          <p style="margin:0; color: var(--color-text-dim);">${faceScan.detected === false || faceScan.is_confident === false ? 'No face-scan concern was added to your routine because the scan did not detect a visible issue.' : 'The AI-detected concern has been merged with your profile to sharpen product recommendations.'}</p>
         </div>
       </div>
     `;
@@ -437,10 +443,10 @@ function buildClinicalPdfReport(result) {
       </div>
       ` : ''}
 
-      ${result.face_scan ? `
+      ${normalizeFaceScan(result.face_scan) ? `
       <div class="pdf-summary">
         <div class="pdf-summary-title">Face Scan Findings</div>
-        <div class="pdf-summary-text">Detected concern: ${escapeHtml(result.face_scan.label)} with ${Math.round((result.face_scan.confidence || 0) * 100)}% confidence.</div>
+        <div class="pdf-summary-text">Detected concern: ${escapeHtml(scanDisplayLabel(result.face_scan))} with ${formatConfidence(normalizeFaceScan(result.face_scan).confidence)} confidence.</div>
       </div>
       ` : ''}
 
@@ -539,6 +545,24 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
+}
+
+function normalizeFaceScan(faceScan) {
+  if (!faceScan) return null;
+  return faceScan.face_scan || faceScan;
+}
+
+function formatConfidence(value) {
+  const numberValue = Number(value);
+  if (!Number.isFinite(numberValue)) return '0%';
+  return `${Math.round(numberValue * 100)}%`;
+}
+
+function scanDisplayLabel(faceScan) {
+  const normalized = normalizeFaceScan(faceScan);
+  if (!normalized) return 'No visible concern detected';
+  if (normalized.detected === false || normalized.is_confident === false) return 'No visible concern detected';
+  return normalized.label || 'No visible concern detected';
 }
 </script>
 </body>

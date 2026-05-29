@@ -89,10 +89,11 @@
               <div class="form-group" style="flex: 1 1 320px;">
                 <label for="faceImage">Upload Face Photo</label>
                 <div class="file-upload-container">
-                  <label class="btn btn-primary upload-button" for="faceImage">Choose file</label>
+                  <button type="button" class="btn btn-primary upload-button" onclick="openFilePicker()">Choose file</button>
+                  <button type="button" class="btn btn-primary upload-button" onclick="openCamera()">Use camera</button>
                   <span class="upload-filename" id="faceFileName">No file chosen</span>
                   <button type="button" class="upload-remove" id="removeFaceButton" onclick="clearFaceSelection()" title="Remove photo" aria-label="Remove photo" style="display:none;">✕</button>
-                  <input type="file" id="faceImage" accept="image/*" onchange="onFaceImageSelected()" hidden>
+                  <input type="file" id="faceImage" accept="image/*" onchange="onFaceImageSelected('faceImage')" hidden>
                 </div>
                 <small style="color: var(--color-text-muted);">Use a clear, front-facing photo for AI concern detection.</small>
               </div>
@@ -114,6 +115,22 @@
             </div>
 
             <div class="scan-result" id="scanResult" style="display:none;"></div>
+          </div>
+        </div>
+
+        <div class="camera-panel" id="cameraPanel" style="display:none;" aria-hidden="true">
+          <div class="camera-card">
+            <div class="camera-card-header">
+              <h3>Capture Face Photo</h3>
+              <button type="button" class="camera-close" onclick="closeCamera()" aria-label="Close camera">✕</button>
+            </div>
+            <video id="cameraVideo" autoplay playsinline muted></video>
+            <canvas id="cameraCanvas" style="display:none;"></canvas>
+            <div class="camera-actions">
+              <button type="button" class="btn btn-primary" onclick="captureCameraPhoto()">Capture photo</button>
+              <button type="button" class="btn btn-secondary" onclick="closeCamera()">Cancel</button>
+            </div>
+            <p class="camera-help" id="cameraHelp">Center your face in good light, then capture.</p>
           </div>
         </div>
 
@@ -313,8 +330,9 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
   };
 
   // Validate
-  if (!formData.age || !formData.gender || !formData.skin_type || !formData.fitzpatrick || !formData.budget || !formData.concerns.length) {
-    alert('Please fill in all required fields: Age, Gender, Skin Type, Skin Tone, Budget, and at least one primary concern.');
+  const hasManualOrDetectedConcern = formData.concerns.length || formData.detected_concerns.length;
+  if (!formData.age || !formData.gender || !formData.skin_type || !formData.fitzpatrick || !formData.budget || !hasManualOrDetectedConcern) {
+    alert('Please fill in all required fields: Age, Gender, Skin Type, Skin Tone, Budget, and at least one primary concern or face scan detection.');
     return;
   }
 
@@ -332,7 +350,11 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
     if (response.ok) {
       const result = await response.json();
       if (faceScanResult) {
-        result.face_scan = faceScanResult;
+        result.face_scan = faceScanResult.face_scan || faceScanResult;
+        result.detected_concerns = Array.from(new Set([
+          ...(result.detected_concerns || []),
+          ...(faceScanResult.detected_concerns || [])
+        ]));
       }
       // Store results and redirect
       sessionStorage.setItem('analysisResult', JSON.stringify(result));
@@ -348,9 +370,15 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
 });
 
   let faceScanResult = null;
+  let capturedFaceFile = null;
+  let cameraStream = null;
 
-  function onFaceImageSelected() {
-    const fileInput = document.getElementById('faceImage');
+  function openFilePicker() {
+    document.getElementById('faceImage').click();
+  }
+
+  function onFaceImageSelected(inputId = 'faceImage') {
+    const fileInput = document.getElementById(inputId);
     const scanButton = document.getElementById('scanButton');
     const scanPreview = document.getElementById('scanPreview');
     const previewImage = document.getElementById('scanPreviewImage');
@@ -370,6 +398,8 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
     }
 
     const file = fileInput.files[0];
+    capturedFaceFile = null;
+    faceScanResult = null;
     scanButton.disabled = false;
     scanButton.style.display = 'inline-flex';
     scanStatusText.textContent = 'Ready to scan your face photo.';
@@ -381,13 +411,13 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
   }
 
   async function startFaceScan() {
-    const fileInput = document.getElementById('faceImage');
+    const selectedFile = getSelectedFaceFile();
     const scanButton = document.getElementById('scanButton');
     const scanStatusText = document.getElementById('scanStatusText');
     const scanAnimation = document.getElementById('scanAnimation');
     const scanResult = document.getElementById('scanResult');
 
-    if (!fileInput.files || !fileInput.files.length) {
+    if (!selectedFile) {
       alert('Please upload a face photo first.');
       return;
     }
@@ -399,7 +429,7 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
     scanResult.innerHTML = '';
 
     const formData = new FormData();
-    formData.append('face_image', fileInput.files[0]);
+    formData.append('face_image', selectedFile);
 
     try {
       const response = await fetch('/scan-face', {
@@ -415,12 +445,18 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
       faceScanResult = result;
       setDetectedConcerns(result.detected_concerns || []);
       scanStatusText.textContent = result.message || 'Face scan complete.';
+      const topPredictions = result.face_scan?.top_predictions || [];
+      const predictionHtml = topPredictions.length
+        ? `<br><small>Top matches: ${topPredictions.map(item => `${item.label} ${Math.round((item.confidence || 0) * 100)}%`).join(', ')}</small>`
+        : '';
+      const detectedText = result.detected_concerns?.length ? result.detected_concerns.join(', ') : 'No visible concern detected';
       scanResult.style.display = 'block';
       scanResult.innerHTML = `
         <div class="alert alert-success">
-          <strong>AI Detected:</strong> ${result.detected_concerns.join(', ')}
+          <strong>AI Detected:</strong> ${detectedText}
           <br>
           <strong>Confidence:</strong> ${Math.round((result.face_scan?.confidence || 0) * 100)}%
+          ${predictionHtml}
         </div>
       `;
     } catch (error) {
@@ -455,6 +491,7 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
     const removeButton = document.getElementById('removeFaceButton');
 
     fileInput.value = '';
+    capturedFaceFile = null;
     faceScanResult = null;
     scanPreview.style.display = 'none';
     previewImage.src = '';
@@ -465,6 +502,96 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
     if (removeButton) {
       removeButton.style.display = 'none';
     }
+  }
+
+  function getSelectedFaceFile() {
+    const fileInput = document.getElementById('faceImage');
+    return capturedFaceFile || fileInput.files?.[0] || null;
+  }
+
+  async function openCamera() {
+    const cameraPanel = document.getElementById('cameraPanel');
+    const cameraVideo = document.getElementById('cameraVideo');
+    const cameraHelp = document.getElementById('cameraHelp');
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert('Camera capture is not supported in this browser. Please choose a file instead.');
+      return;
+    }
+
+    try {
+      closeCameraStream();
+      cameraPanel.style.display = 'flex';
+      cameraPanel.setAttribute('aria-hidden', 'false');
+      cameraHelp.textContent = 'Opening camera...';
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      cameraVideo.srcObject = cameraStream;
+      cameraHelp.textContent = 'Center your face in good light, then capture.';
+    } catch (error) {
+      closeCamera();
+      alert('Unable to open camera. Please allow camera permission or choose a file.');
+      console.error(error);
+    }
+  }
+
+  function captureCameraPhoto() {
+    const cameraVideo = document.getElementById('cameraVideo');
+    const cameraCanvas = document.getElementById('cameraCanvas');
+    const previewImage = document.getElementById('scanPreviewImage');
+    const scanPreview = document.getElementById('scanPreview');
+    const scanButton = document.getElementById('scanButton');
+    const scanStatusText = document.getElementById('scanStatusText');
+    const fileName = document.getElementById('faceFileName');
+    const removeButton = document.getElementById('removeFaceButton');
+    const fileInput = document.getElementById('faceImage');
+
+    if (!cameraVideo.videoWidth || !cameraVideo.videoHeight) {
+      alert('Camera is still starting. Please try again in a moment.');
+      return;
+    }
+
+    cameraCanvas.width = cameraVideo.videoWidth;
+    cameraCanvas.height = cameraVideo.videoHeight;
+    const context = cameraCanvas.getContext('2d');
+    context.drawImage(cameraVideo, 0, 0, cameraCanvas.width, cameraCanvas.height);
+
+    cameraCanvas.toBlob((blob) => {
+      if (!blob) {
+        alert('Unable to capture photo. Please try again.');
+        return;
+      }
+
+      capturedFaceFile = new File([blob], `camera-face-${Date.now()}.jpg`, { type: 'image/jpeg' });
+      fileInput.value = '';
+      faceScanResult = null;
+      previewImage.src = URL.createObjectURL(blob);
+      previewImage.onload = () => URL.revokeObjectURL(previewImage.src);
+      scanPreview.style.display = 'block';
+      scanButton.disabled = false;
+      scanButton.style.display = 'inline-flex';
+      scanStatusText.textContent = 'Photo captured. Ready to scan.';
+      fileName.textContent = 'Camera photo captured';
+      if (removeButton) removeButton.style.display = 'inline-flex';
+      closeCamera();
+    }, 'image/jpeg', 0.92);
+  }
+
+  function closeCamera() {
+    const cameraPanel = document.getElementById('cameraPanel');
+    const cameraVideo = document.getElementById('cameraVideo');
+    closeCameraStream();
+    cameraVideo.srcObject = null;
+    cameraPanel.style.display = 'none';
+    cameraPanel.setAttribute('aria-hidden', 'true');
+  }
+
+  function closeCameraStream() {
+    if (!cameraStream) return;
+    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
   }
 
   function onFieldChange() {

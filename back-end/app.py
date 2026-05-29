@@ -9,7 +9,7 @@ import pandas as pd
 import joblib
 import h5py
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 
@@ -25,6 +25,8 @@ model_path = os.path.join(base_dir, 'trained_skincare_model.joblib')
 scan_model_path = os.path.join(base_dir, 'skin_defect_detection_model_augmented.h5')
 scan_model_weights = {}
 scan_model_classes = ['Acne', 'Dark Spots', 'Wrinkles']
+scan_confidence_threshold = 0.65
+scan_no_detection_label = 'No visible concern detected'
 
 app = Flask(__name__, static_folder=frontend_dir, static_url_path='')
 CORS(app)
@@ -98,9 +100,17 @@ def dense(x, kernel, bias):
 
 def preprocess_face_image(file_storage):
     image = Image.open(file_storage)
+    image = ImageOps.exif_transpose(image)
     if image.mode != 'RGB':
         image = image.convert('RGB')
+
+    width, height = image.size
+    crop_size = min(width, height)
+    left = (width - crop_size) // 2
+    top = (height - crop_size) // 2
+    image = image.crop((left, top, left + crop_size, top + crop_size))
     image = image.resize((224, 224), Image.LANCZOS)
+
     array = np.array(image, dtype=np.float32) / 255.0
     if array.ndim == 2:
         array = np.stack([array] * 3, axis=-1)
@@ -123,9 +133,26 @@ def run_skin_scan_model(image_array):
     probabilities = softmax(logits)
 
     index = int(np.argmax(probabilities))
+    confidence = float(probabilities[index])
+    top_predictions = sorted(
+        [
+            {'label': scan_model_classes[i], 'confidence': float(probabilities[i])}
+            for i in range(len(scan_model_classes))
+        ],
+        key=lambda item: item['confidence'],
+        reverse=True
+    )
+
+    is_confident = confidence >= scan_confidence_threshold
+    label = scan_model_classes[index] if is_confident else scan_no_detection_label
+
     return {
-        'label': scan_model_classes[index],
-        'confidence': float(probabilities[index]),
+        'label': label,
+        'raw_label': scan_model_classes[index],
+        'confidence': confidence,
+        'is_confident': is_confident,
+        'detected': is_confident,
+        'top_predictions': top_predictions,
         'probabilities': {
             scan_model_classes[i]: float(probabilities[i])
             for i in range(len(scan_model_classes))
@@ -258,11 +285,17 @@ def scan_face():
     try:
         image_array = preprocess_face_image(face_image)
         detection = run_skin_scan_model(image_array)
+        detected_concerns = [detection['label']] if detection['detected'] else []
+        if detection['detected']:
+            message = 'Detected ' + detection['label'] + ' with ' + str(int(detection['confidence'] * 100)) + '% confidence.'
+        else:
+            message = 'No visible concern detected. Everything looks fine from this scan.'
+
         return jsonify({
             'success': True,
-            'detected_concerns': [detection['label']],
+            'detected_concerns': detected_concerns,
             'face_scan': detection,
-            'message': 'Detected ' + detection['label'] + ' with ' + str(int(detection['confidence'] * 100)) + '% confidence.'
+            'message': message
         })
     except Exception as e:
         print('[ERROR] Face scan failed: ' + str(e))
