@@ -5,6 +5,7 @@ All business logic lives in validators.py, recommender.py, and routine.py.
 """
 
 import os
+import tempfile
 import pandas as pd
 import joblib
 import h5py
@@ -12,6 +13,7 @@ import numpy as np
 from PIL import Image, ImageOps
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
+from google.cloud import storage
 
 from validators import validate_profile
 from recommender import recommend_products, precompute_product_features
@@ -27,6 +29,7 @@ scan_model_weights = {}
 scan_model_classes = ['Acne', 'Dark Spots', 'Wrinkles']
 scan_confidence_threshold = 0.65
 scan_no_detection_label = 'No visible concern detected'
+scan_model_gcs_uri = os.environ.get('SKIN_SCAN_MODEL_GCS_URI')
 
 app = Flask(__name__, static_folder=frontend_dir, static_url_path='')
 CORS(app)
@@ -59,6 +62,25 @@ def load_skin_scan_weights(path):
     except Exception as e:
         print(f"[ERROR] Could not load face scan model weights: {e}")
     return weights
+
+
+def download_scan_model_from_gcs(uri):
+    if not uri.startswith('gs://'):
+        raise ValueError('SKIN_SCAN_MODEL_GCS_URI must use the gs://bucket/object format.')
+
+    bucket_name, separator, object_name = uri[5:].partition('/')
+    if not bucket_name or not separator or not object_name:
+        raise ValueError('SKIN_SCAN_MODEL_GCS_URI must include a bucket and object path.')
+
+    file_descriptor, local_path = tempfile.mkstemp(suffix='.h5')
+    os.close(file_descriptor)
+    try:
+        storage.Client().bucket(bucket_name).blob(object_name).download_to_filename(local_path)
+    except Exception:
+        os.remove(local_path)
+        raise
+
+    return local_path
 
 
 def relu(x):
@@ -177,7 +199,15 @@ def merge_detected_concerns(sanitized):
     sanitized['concerns'] = ', '.join(concerns)
     return sanitized
 
-scan_model_weights = load_skin_scan_weights(scan_model_path)
+if scan_model_gcs_uri:
+    downloaded_scan_model_path = download_scan_model_from_gcs(scan_model_gcs_uri)
+    try:
+        scan_model_weights = load_skin_scan_weights(downloaded_scan_model_path)
+    finally:
+        os.remove(downloaded_scan_model_path)
+else:
+    scan_model_weights = load_skin_scan_weights(scan_model_path)
+
 if scan_model_weights:
     print('[OK] Skin defect detection model loaded successfully.')
 else:
