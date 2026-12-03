@@ -214,6 +214,7 @@ def health():
     return jsonify({
         'status': 'ok',
         'model_loaded': model is not None,
+        'face_scan_model_loaded': bool(scan_model_weights),
         'products_count': len(products_df),
         'features_precomputed': precomputed_features is not None
     })
