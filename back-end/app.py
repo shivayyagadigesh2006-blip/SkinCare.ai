@@ -29,23 +29,56 @@ scan_model_weights = {}
 scan_model_classes = ['Acne', 'Dark Spots', 'Wrinkles']
 scan_confidence_threshold = 0.65
 scan_no_detection_label = 'No visible concern detected'
+recommender_model_gcs_uri = os.environ.get('SKIN_RECOMMENDER_MODEL_GCS_URI')
 scan_model_gcs_uri = os.environ.get('SKIN_SCAN_MODEL_GCS_URI')
 
 app = Flask(__name__, static_folder=frontend_dir, static_url_path='')
 CORS(app)
 
-# Load machine learning model
+
+def download_model_from_gcs(uri, setting_name, suffix):
+    if not uri.startswith('gs://'):
+        raise ValueError(f'{setting_name} must use the gs://bucket/object format.')
+
+    bucket_name, separator, object_name = uri[5:].partition('/')
+    if not bucket_name or not separator or not object_name:
+        raise ValueError(f'{setting_name} must include a bucket and object path.')
+
+    file_descriptor, local_path = tempfile.mkstemp(suffix=suffix)
+    os.close(file_descriptor)
+    try:
+        storage.Client().bucket(bucket_name).blob(object_name).download_to_filename(local_path)
+    except Exception:
+        os.remove(local_path)
+        raise
+
+    return local_path
+
+
+# Load recommendation model
 model = None
 feature_names = []
-if os.path.exists(model_path):
-    try:
-        model = joblib.load(model_path)
-        feature_names = list(model.feature_names_in_)
-        print("[OK] Model loaded successfully.")
-    except Exception as e:
-        print(f"[ERROR] Error loading model: {e}")
-else:
-    print(f"[WARN] Model file not found at {model_path}")
+model_load_path = (
+    download_model_from_gcs(
+        recommender_model_gcs_uri,
+        'SKIN_RECOMMENDER_MODEL_GCS_URI',
+        '.joblib'
+    )
+    if recommender_model_gcs_uri else model_path
+)
+try:
+    if os.path.exists(model_load_path):
+        try:
+            model = joblib.load(model_load_path)
+            feature_names = list(model.feature_names_in_)
+            print("[OK] Model loaded successfully.")
+        except Exception as e:
+            print(f"[ERROR] Error loading model: {e}")
+    else:
+        print(f"[WARN] Model file not found at {model_load_path}")
+finally:
+    if recommender_model_gcs_uri:
+        os.remove(model_load_path)
 
 
 def load_skin_scan_weights(path):
@@ -62,25 +95,6 @@ def load_skin_scan_weights(path):
     except Exception as e:
         print(f"[ERROR] Could not load face scan model weights: {e}")
     return weights
-
-
-def download_scan_model_from_gcs(uri):
-    if not uri.startswith('gs://'):
-        raise ValueError('SKIN_SCAN_MODEL_GCS_URI must use the gs://bucket/object format.')
-
-    bucket_name, separator, object_name = uri[5:].partition('/')
-    if not bucket_name or not separator or not object_name:
-        raise ValueError('SKIN_SCAN_MODEL_GCS_URI must include a bucket and object path.')
-
-    file_descriptor, local_path = tempfile.mkstemp(suffix='.h5')
-    os.close(file_descriptor)
-    try:
-        storage.Client().bucket(bucket_name).blob(object_name).download_to_filename(local_path)
-    except Exception:
-        os.remove(local_path)
-        raise
-
-    return local_path
 
 
 def relu(x):
@@ -200,7 +214,11 @@ def merge_detected_concerns(sanitized):
     return sanitized
 
 if scan_model_gcs_uri:
-    downloaded_scan_model_path = download_scan_model_from_gcs(scan_model_gcs_uri)
+    downloaded_scan_model_path = download_model_from_gcs(
+        scan_model_gcs_uri,
+        'SKIN_SCAN_MODEL_GCS_URI',
+        '.h5'
+    )
     try:
         scan_model_weights = load_skin_scan_weights(downloaded_scan_model_path)
     finally:
